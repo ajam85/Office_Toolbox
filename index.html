@@ -107,6 +107,14 @@ select.inp option{background:var(--bg2);color:var(--text);}
 .trk-view-btn:hover{color:var(--text2);}
 .trk-view-btn.active{color:var(--text);border-bottom-color:var(--accent);}
 .trk-log-row{display:flex;align-items:center;gap:8px;background:var(--bg2);border:1px solid var(--border);border-radius:9px;padding:8px 12px;font-size:13px;}
+.trk-clock{padding:5px 8px;gap:5px;}
+.trk-clock span:empty{display:none;}
+.trk-clock.has-time{border-color:var(--accent);background:var(--accent-bg);color:var(--accent);}
+.trk-times-tr>td{background:var(--bg3);border-bottom:1px solid var(--border);}
+.trk-times{display:flex;flex-direction:column;gap:6px;padding:8px 0 8px 22px;}
+.trk-times-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.trk-times-foot{font-size:12px;color:var(--text3);}
+.trk-times-dur{font-family:'Cascadia Code','Consolas',monospace;font-size:12px;color:var(--text2);min-width:56px;}
 .trk-log-ref{font-family:'Cascadia Code','Consolas',monospace;font-size:12px;font-weight:700;color:var(--accent);white-space:nowrap;}
 .trk-log-text{flex:1;word-break:break-word;color:var(--text);}
 .mc-time-inp.att-auto,.mc-time-inp.att-auto-in{font-style:italic;color:var(--accent);border-style:dashed;}
@@ -164,6 +172,7 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--accent);cursor:po
 .todo-note-area.open{display:block;}
 .todo-note-inp{width:100%;padding:6px 8px;font-size:12px;line-height:1.5;background:var(--bg3);border:1px solid var(--border2);border-radius:7px;color:var(--text);outline:none;resize:vertical;min-height:56px;font-family:inherit;}
 .todo-note-inp:focus{border-color:var(--accent);}
+.todo-tab-desc{min-height:60px;font-size:13px;resize:vertical;}
 .todo-checklist-area{display:none;flex-direction:column;gap:4px;margin-top:6px;}
 .todo-checklist-area.open{display:flex;}
 .todo-checklist-item{display:flex;align-items:center;gap:7px;font-size:12px;padding:5px 8px;background:var(--bg3);border-radius:7px;}
@@ -379,19 +388,21 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--accent);cursor:po
     </div>
     </div>
     <div id="trk-view-log" style="display:none">
+      <datalist id="trk-work-list"></datalist>
       <div class="section-card">
         <div class="section-label" id="lbl-logAdd"></div>
         <div class="row">
           <select class="inp" id="trk-log-proj" style="min-width:140px"></select>
           <select class="inp" id="trk-log-akce" style="min-width:160px"></select>
           <input class="inp" id="trk-log-ref" style="width:130px" onkeydown="if(event.key==='Enter')trkLogAdd()">
-          <input class="inp" id="trk-log-text" style="flex:1;min-width:200px" onkeydown="if(event.key==='Enter')trkLogAdd()">
+          <input class="inp" id="trk-log-text" list="trk-work-list" autocomplete="off" style="flex:1;min-width:200px" onkeydown="if(event.key==='Enter')trkLogAdd()">
           <button class="sbtn accent" onclick="trkLogAdd()" id="trk-log-add-btn"></button>
         </div>
       </div>
       <div id="trk-log-list" style="display:flex;flex-direction:column;gap:6px;margin-bottom:1rem;"></div>
       <div class="copy-bar" id="trk-log-copybar" style="display:none">
         <span class="copy-bar-info" id="trk-log-count"></span>
+        <span class="attendance-total" id="trk-log-total" style="display:none"></span>
         <button class="sbtn" id="trk-log-copy-btn" onclick="trkLogCopy()"></button>
       </div>
     </div>
@@ -467,6 +478,11 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--accent);cursor:po
         <div class="sp-sec-title" id="lbl-actionsListTitle"></div>
         <div id="sp-akce-list"></div>
         <div class="sp-add-row"><input class="sp-add-inp" id="sp-akce-inp" onkeydown="if(event.key==='Enter')spAddAkce()"><button class="sbtn accent" onclick="spAddAkce()">＋</button></div>
+      </div>
+      <div class="sp-section">
+        <div class="sp-sec-title" id="lbl-workDefsTitle"></div>
+        <div id="sp-work-list"></div>
+        <div class="sp-add-row"><input class="sp-add-inp" id="sp-work-inp" onkeydown="if(event.key==='Enter')spAddWork()"><button class="sbtn accent" onclick="spAddWork()">＋</button></div>
       </div>
       <div class="sp-section">
         <div class="sp-sec-title" id="lbl-projectsTitle"></div>
@@ -617,7 +633,7 @@ const I18N = {
     start: '▶ Start', stop: '⏸ Stop',
     checkIn: 'Příchod', checkOut: 'Odchod', attendanceLine: 'Docházka',
     attSettings: 'Docházka (píchačka)', attPresetOut: 'Předdefinovaný čas odchodu', attPresetHint: 'Po zaznamenání Příchodu se předvyplní do Odchodu. Ručně zadaný čas se nepřepisuje.', attAutoPunch: 'Automaticky zapsat příchod (spuštění aplikace) a odchod (zavření aplikace)', attAutoPunchHint: 'Příchod se zapíše při prvním spuštění aplikace v daný den, odchod při zavření. Ručně zadané časy se nepřepisují. O víkendech a ve dnech označených jako dovolená / nemoc / svátek se nezapisuje. Při násilném ukončení (vypnutí počítače, pád) se odchod nezapíše.', attHours: 'Pracovní doba (hodin za den)', attHoursHint: 'Čas nad touto dobou se v Kalendáři počítá jako přesčas. Práce o víkendu a ve dnech volna je celá přesčas.', calDayType: 'Typ dne', dayNone: '— běžný den —', dayVacation: 'Dovolená', daySick: 'Nemoc', dayHoliday: 'Státní svátek', calFillHolidays: 'Státní svátky ČR', sumWorked: 'Odpracováno', sumOvertime: 'Přesčas', sumDays: 'Odpracované dny', sumVacation: 'Dovolená (dny)', sumSick: 'Nemoc (dny)', sumHolidays: 'Státní svátky (dny)', calDayWorked: 'Odpracováno', calDayOver: 'přesčas', attAutoTip: 'Doplněno automaticky – přepíšete ručním zadáním',
-    trkViewTime: 'Čas', trkViewLog: 'Záznamy dne', logAdd: 'Přidat záznam (nadúkol → ticket a vykonaná práce)', logRefPh: 'Ticket / č. úkolu…', logTextPh: 'Vykonaná práce…', logAddBtn: '＋ Přidat', logNone: 'Pro tento den zatím nejsou žádné záznamy.', logCountTxt: 'Záznamů', colTicket: 'Ticket', colDesc: 'Práce', colParent: 'Nadúkol', logSelGroup: 'Označit všechny záznamy v nadúkolu', logAkceNone: '— nadúkol —', logAkceTip: 'Nadúkol = akce z Trackeru. Samotný nadúkol (bez ticketu a popisu) vytvoří hlavičku skupiny.',
+    trkViewTime: 'Čas', trkViewLog: 'Záznamy dne', logAdd: 'Přidat záznam (nadúkol → ticket a vykonaná práce)', logRefPh: 'Ticket / č. úkolu…', logTextPh: 'Vykonaná práce – vyberte nebo napište…', logAddBtn: '＋ Přidat', logNone: 'Pro tento den zatím nejsou žádné záznamy.', logCountTxt: 'Záznamů', colTicket: 'Ticket', colDesc: 'Práce', colParent: 'Nadúkol', logSelGroup: 'Označit všechny záznamy v nadúkolu', logTimeStart: 'Začátek', logTimeEnd: 'Konec', logTimeAdd: '＋ Přidat čas', logTimeTip: 'Zaznamenat čas (začátek / konec)', logTimeOwn: 'Nadúkol', logTimeKids: 'Tickety', logTimeTotal: 'Celkem', logDayTotal: 'Celkem za den', logTimeDelConfirm: 'Záznam má zapsaný čas. Opravdu ho smazat?', logAkceNone: '— nadúkol —', logAkceTip: 'Nadúkol = akce z Trackeru. Samotný nadúkol (bez ticketu a popisu) vytvoří hlavičku skupiny.',
     overviewByProject: 'Přehled projektů za den', copy: '⧉ Kopírovat', copied: '✓ Zkopírováno',
     checkRowsOrCols: 'Zaškrtněte řádky nebo sloupce pro kopírování',
     colProject: 'Projekt', colAction: 'Akce', colTime: 'Čas',
@@ -639,6 +655,8 @@ const I18N = {
     checked: 'zaškrtnuto', addRowFooter: '＋ Přidat řádek',
     exportImport: 'Export / Import', exportBtn: '⬇ Export', importBtn: '⬆ Import',
     actionsListTitle: 'Akce (seznam)', newAction: 'Nová akce…',
+    workDefsTitle: 'Předdefinovaná práce (Záznamy dne)', newWork: 'Nová předdefinovaná práce…', workRetest: 'Re-testy', workBug: 'Bug report',
+    todoTabDescTitle: 'Popis záložky (platí pro všechny úkoly)', todoTabDescPh: 'Např. sprint, cíle, obecné informace k úkolům v této záložce…',
     projectsTitle: 'Projekty', newProject: 'Nový projekt…',
     aboutTitle: 'O aplikaci', version: 'Verze', buildDate: 'Datum sestavení',
     aiNotice: 'Tato aplikace byla vyvinuta s asistencí AI.', aiModel: 'AI model', changelog: 'Historie verzí',
@@ -667,7 +685,7 @@ const I18N = {
     start: '▶ Start', stop: '⏸ Stop',
     checkIn: 'Check-in', checkOut: 'Check-out', attendanceLine: 'Attendance',
     attSettings: 'Attendance (punch clock)', attPresetOut: 'Predefined check-out time', attPresetHint: 'Pre-filled into Check-out once Check-in is recorded. A manually entered time is never overwritten.', attAutoPunch: 'Automatically record check-in (app start) and check-out (app close)', attAutoPunchHint: 'Check-in is recorded on the first app start of the day, check-out on close. Manually entered times are never overwritten. Nothing is recorded on weekends or on days marked as vacation / sick / holiday. A forced shutdown (power off, crash) records no check-out.', attHours: 'Working hours (per day)', attHoursHint: 'Time above this is counted as overtime in the Calendar. Work on weekends and days off counts as overtime in full.', calDayType: 'Day type', dayNone: '— regular day —', dayVacation: 'Vacation', daySick: 'Sick leave', dayHoliday: 'Public holiday', calFillHolidays: 'Czech public holidays', sumWorked: 'Time worked', sumOvertime: 'Overtime', sumDays: 'Days worked', sumVacation: 'Vacation (days)', sumSick: 'Sick (days)', sumHolidays: 'Public holidays (days)', calDayWorked: 'Worked', calDayOver: 'overtime', attAutoTip: 'Filled in automatically – enter a time manually to override',
-    trkViewTime: 'Time', trkViewLog: 'Daily log', logAdd: 'Add entry (parent task → ticket and work done)', logRefPh: 'Ticket / task no…', logTextPh: 'Work done…', logAddBtn: '＋ Add', logNone: 'No entries for this day yet.', logCountTxt: 'Entries', colTicket: 'Ticket', colDesc: 'Work done', colParent: 'Parent task', logSelGroup: 'Select all entries in this parent task', logAkceNone: '— parent task —', logAkceTip: 'Parent task = a Tracker action. A parent task alone (no ticket or description) creates a group header.',
+    trkViewTime: 'Time', trkViewLog: 'Daily log', logAdd: 'Add entry (parent task → ticket and work done)', logRefPh: 'Ticket / task no…', logTextPh: 'Work done – pick or type…', logAddBtn: '＋ Add', logNone: 'No entries for this day yet.', logCountTxt: 'Entries', colTicket: 'Ticket', colDesc: 'Work done', colParent: 'Parent task', logSelGroup: 'Select all entries in this parent task', logTimeStart: 'Start', logTimeEnd: 'End', logTimeAdd: '＋ Add time', logTimeTip: 'Track time (start / end)', logTimeOwn: 'Parent task', logTimeKids: 'Tickets', logTimeTotal: 'Total', logDayTotal: 'Day total', logTimeDelConfirm: 'This entry has recorded time. Delete it anyway?', logAkceNone: '— parent task —', logAkceTip: 'Parent task = a Tracker action. A parent task alone (no ticket or description) creates a group header.',
     overviewByProject: 'Project overview for the day', copy: '⧉ Copy', copied: '✓ Copied',
     checkRowsOrCols: 'Check rows or columns to copy',
     colProject: 'Project', colAction: 'Action', colTime: 'Time',
@@ -689,6 +707,8 @@ const I18N = {
     checked: 'checked', addRowFooter: '＋ Add row',
     exportImport: 'Export / Import', exportBtn: '⬇ Export', importBtn: '⬆ Import',
     actionsListTitle: 'Actions (list)', newAction: 'New action…',
+    workDefsTitle: 'Predefined work (Daily log)', newWork: 'New predefined work…', workRetest: 'Re-tests', workBug: 'Bug report',
+    todoTabDescTitle: 'Tab description (applies to all tasks)', todoTabDescPh: 'E.g. sprint, goals, general information for the tasks in this tab…',
     projectsTitle: 'Projects', newProject: 'New project…',
     aboutTitle: 'About', version: 'Version', buildDate: 'Build date',
     aiNotice: 'This app was developed with AI assistance.', aiModel: 'AI model', changelog: 'Version history',
@@ -722,7 +742,7 @@ function rerenderEverything(){
   renderNotesTabs();
   renderGridTabs();
   if(document.getElementById('pane-alarm').classList.contains('active')) renderAlarmPage();
-  if(document.getElementById('settings-ov').classList.contains('open')){ spAttRender(); spRenderAkce(); spRenderProj(); renderAboutSection(); }
+  if(document.getElementById('settings-ov').classList.contains('open')){ spAttRender(); spRenderAkce(); spRenderWork(); spRenderProj(); renderAboutSection(); }
 }
 
 function renderStaticLabels(){
@@ -747,6 +767,8 @@ function renderStaticLabels(){
   set('import-btn', t('importBtn'));
   set('lbl-actionsListTitle', t('actionsListTitle'));
   set('lbl-projectsTitle', t('projectsTitle'));
+  set('lbl-workDefsTitle', t('workDefsTitle'));
+  const workInp = document.getElementById('sp-work-inp'); if(workInp) workInp.placeholder = t('newWork');
   const akceInp = document.getElementById('sp-akce-inp'); if(akceInp) akceInp.placeholder = t('newAction');
   const projInp = document.getElementById('sp-proj-inp'); if(projInp) projInp.placeholder = t('newProject');
   set('lbl-editAction', t('editAction'));
@@ -807,10 +829,14 @@ function renderStaticLabels(){
   renderAboutSection();
 }
 
-const APP_VERSION = '1.16.0';
+const APP_VERSION = '1.20.0';
 const APP_BUILD_DATE = '2026-10-27';
 const AI_MODEL_INFO = 'Claude (Anthropic)';
 const CHANGELOG = [
+  { version: '1.20.0', notes: { cs: 'Záznamy dne: čas u nadúkolů a ticketů. U hlavičky nadúkolu i u každého záznamu je ikona hodin, která rozbalí panel stejný jako píchačka: tlačítka Začátek a Konec (zapíšou aktuální čas, časy lze psát i upravit) s výpočtem trvání. Lze přidat více intervalů, čas se sčítá u záznamu, u nadúkolu (vlastní + tickety) i za celý den. Sloupec Čas v hlavičce tabulky přidá čas do kopírování.', en: 'Daily log: time on parent tasks and tickets. The parent-task header and every entry have a clock icon that opens a panel like the punch clock: Start and End buttons (record the current time, times can also be typed and edited) with a duration calculation. Multiple intervals can be added and the time is summed per entry, per parent task (own + tickets) and for the whole day. The Time column checkbox in the table header adds the time to copying.' } },
+  { version: '1.19.0', notes: { cs: 'Záznamy dne: odstraněno měření času u záznamů (čas zahájení, trvání, tlačítko Pokračovat, Pauza, souhrn času i sloupec Čas). Záznamy fungují jako ve verzi 1.16 včetně předdefinované práce. Řádky „Pauza“ z odstraněné funkce se při načtení smažou. Píchačka Příchod/Odchod a kalendář zůstávají beze změny.', en: 'Daily log: removed the time measurement of entries (start time, duration, Resume button, Break, time summary and the Time column). Entries work as in version 1.16, including predefined work. "Break" rows from the removed feature are deleted on load. The Check-in/Check-out punch clock and the calendar are unchanged.' } },
+  { version: '1.18.0', notes: { cs: 'Záznamy dne: do pole Vykonaná práce lze vybírat z předdefinované (opakující se) práce, např. Re-testy nebo Bug report, nebo psát ručně. Seznam se spravuje v Nastavení. Úkolovník: nad úkoly je textové pole s popisem záložky (např. sprintu), platí pro všechny úkoly v záložce a ukládá se samo.', en: 'Daily log: the Work done field offers predefined (recurring) work such as Re-tests or Bug report, or you can type your own. The list is managed in Settings. To-Do: above the tasks there is a text field with a tab description (e.g. the sprint) that applies to all tasks in the tab and saves automatically.' } },
+  { version: '1.17.0', notes: { cs: 'Záznamy dne: čas strávený na ticketech. Každý záznam má čas zahájení (okamžik přidání, lze zadat dopředu i upravit psaním) a trvá do začátku dalšího záznamu; poslední do odchodu (dnes do teď). Přeskakování mezi úkoly: tlačítko ▶ u záznamu začne nový úsek stejného ticketu od teď, tlačítko Pauza úsek nepočítá. Hlavičky nadúkolů ukazují součet, pod tabulkou je souhrn času podle ticketů (úseky se sčítají) s kopírováním; sloupec Čas lze zaškrtnout i pro kopírování.', en: 'Daily log: time spent on tickets. Every entry has a start time (the moment it was added, can be set in advance and edited by typing) and lasts until the next entry starts; the last one until check-out (until now for today). Jumping between tasks: the ▶ button on an entry starts a new segment of the same ticket from now, the Break button excludes a stretch. Parent-task headers show the sum, below the table is a time summary by ticket (segments are added up) with copy; the Time column can also be ticked for copying.' } },
   { version: '1.16.0', notes: { cs: 'Záznamy dne: zaškrtávací pole u hlavičky nadúkolu označí všechny záznamy jen v tomto nadúkolu (částečný výběr se zobrazí jako neúplné zaškrtnutí, nadřazené pole „vše“ to také respektuje). Kopírování označených záznamů bez vybraných sloupců má stejný formát jako kopírování všeho: „Projekt - Nadúkol“ a pod ním řádky „ticket - popis“, jen pro označené záznamy.', en: 'Daily log: the checkbox on a parent-task header selects all entries of that parent task only (a partial selection shows as indeterminate, the select-all box respects it too). Copying selected entries with no columns chosen uses the same format as copying everything: "Project - Parent task" with "ticket - description" lines below, for the selected entries only.' } },
   { version: '1.15.1', notes: { cs: 'Ukládání: aplikace po každé změně hned vynutí zápis dat na disk (nové preload.js). Chrání před ztrátou posledních změn, když se aplikace ukončí násilně (zavření terminálu, Správce úloh, pád).', en: 'Saving: after every change the app now forces the data to be written to disk right away (new preload.js). Protects the latest changes when the app is terminated abruptly (closing the terminal, Task Manager, crash).' } },
   { version: '1.15.0', notes: { cs: 'Ukolovník: poznámka a checklist (podúkoly) jsou u úkolu vždy vidět, pokud mají obsah – ikony slouží k přidání nového obsahu a přesunu kurzoru. Řazení: urgentní úkoly nahoře, hned pod nimi od nejnovějšího (podle data, při shodě naposledy přidaný první), splněné úkoly dole.', en: 'To-Do: a task note and checklist (sub-tasks) are always visible when they have content – the icons are for adding new content and moving the cursor there. Sorting: urgent tasks on top, right below them newest first (by date, same date: most recently added first), completed tasks at the bottom.' } },
@@ -875,6 +901,7 @@ const CHECKLIST_SVG='<svg width="13" height="13" viewBox="0 0 24 24" fill="none"
 const TRACKER_SVG='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 14v2.2l1.6 1"/><path d="M16 2v4"/><path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5"/><path d="M3 10h5"/><path d="M8 2v4"/><circle cx="16" cy="16" r="6"/></svg>';
 const GEAR_SVG='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg>';
 const LOGADD_SVG='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 5H3"/><path d="M11 12H3"/><path d="M16 19H3"/><path d="M18 9v6"/><path d="M21 12h-6"/></svg>';
+const CLOCK_SVG='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>';
 const CHECKIN_SVG='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" x2="3" y1="12" y2="12"/></svg>';
 const CHECKOUT_SVG='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>';
 const MOON_SVG='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>';
@@ -882,6 +909,7 @@ const SUN_SVG='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" strok
 
 /* STATE */
 let S={
+  workDefs:[t('workRetest'),t('workBug')], // predefined (recurring) work for the daily log
   akceDefs:[t('standup'),t('sprintPlan'),t('retro'),t('demo'),t('oneOnOne'),t('refinement'),t('sync'),t('review')],
   projDefs:[{name:t('projA'),color:'#4a8fd4'},{name:t('projB'),color:'#d47a4a'},{name:t('projInternal'),color:'#8fd44a'}],
   days:{},
@@ -907,6 +935,7 @@ function loadS(){
     const raw=localStorage.getItem('pnt_v4'); if(!raw) return;
     const d=JSON.parse(raw);
     if(d.akceDefs) S.akceDefs=d.akceDefs;
+    if(d.workDefs) S.workDefs=d.workDefs;
     if(d.projDefs) S.projDefs=d.projDefs;
     if(d.days) S.days=d.days;
     if(d.alarms) S.alarms=d.alarms;
@@ -1078,9 +1107,15 @@ function attCfgNormalize(cfg){
   const h=parseFloat(cfg.dayHours);
   return {presetOut:cfg.presetOut||'',autoPunch:!!(cfg.autoPunch||cfg.autoOnClose),dayHours:(isFinite(h)&&h>=0&&h<=24)?h:8};
 }
-function migrateTrkLog(){Object.values(S.trkLog||{}).forEach(a=>(a||[]).forEach(e=>{if(e.parent&&!e.akce)e.akce=e.parent;delete e.parent;}));}
+function migrateTrkLog(){
+  Object.keys(S.trkLog||{}).forEach(k=>{
+    S.trkLog[k]=(S.trkLog[k]||[]).filter(e=>!e.brk); // "Pauza" rows from the removed time tracking
+    S.trkLog[k].forEach(e=>{if(e.parent&&!e.akce)e.akce=e.parent;delete e.parent;});
+  });
+}
 function trkLogItems(){return S.trkLog[trkDate]||(S.trkLog[trkDate]=[]);}
-let trkLogRowChecks={},trkLogColChecks={projekt:false,akce:false,ticket:false,popis:false},trkLogBlocks=[];
+let trkLogRowChecks={},trkLogColChecks={projekt:false,akce:false,ticket:false,popis:false,cas:false},trkLogBlocks=[],trkLogTimesOpen=new Set();
+function trkLogSelectable(i){return !(i.akce&&!i.ref&&!i.text);}
 function trkLogKey(it){return (it.proj||'')+'|'+(it.akce||'');}
 function trkLogGroups(items){
   const blocks=[],byKey={};
@@ -1098,28 +1133,94 @@ function trkLogAkceOptions(sel){
   if(sel&&!list.includes(sel))list.push(sel);
   return `<option value="">${t('logAkceNone')}</option>`+list.map(n=>`<option value="${escH(n)}"${n===sel?' selected':''}>${escH(n)}</option>`).join('');
 }
+// ---- time intervals (start/end pairs) on entries and parent-task headers; times are summed
+function trkIntMin(x){if(!x||!/^\d\d:\d\d$/.test(x.from||'')||!/^\d\d:\d\d$/.test(x.to||''))return null;return Math.round(trkCalcElapsed(x.from,x.to)/60);}
+function trkTimesMin(it){return (it&&it.times?it.times:[]).reduce((a,x)=>a+(trkIntMin(x)||0),0);}
+function trkLogGroupTotals(b){const own=b.header?trkTimesMin(b.header):0;const kids=b.items.reduce((a,i)=>a+trkTimesMin(i),0);return{own,kids,total:own+kids};}
+function trkTimesPanelHtml(it,foot){
+  const rows=(it.times||[]).map((x,i)=>`<div class="trk-times-row">
+      <button class="sbtn" onclick="trkTimeNow('${it.id}',${i},'from')">${CHECKIN_SVG} ${t('logTimeStart')}</button>
+      <input type="time" class="mc-time-inp" data-t="${it.id}:${i}:from" value="${x.from||''}" onblur="trkTimeSet('${it.id}',${i},'from',this.value)" onkeydown="if(event.key==='Enter')this.blur()">
+      <button class="sbtn" onclick="trkTimeNow('${it.id}',${i},'to')">${CHECKOUT_SVG} ${t('logTimeEnd')}</button>
+      <input type="time" class="mc-time-inp" data-t="${it.id}:${i}:to" value="${x.to||''}" onblur="trkTimeSet('${it.id}',${i},'to',this.value)" onkeydown="if(event.key==='Enter')this.blur()">
+      <span class="trk-times-dur" data-ttl="i:${it.id}:${i}"></span>
+      <button class="del-btn" onclick="trkTimeDel('${it.id}',${i})">×</button>
+    </div>`).join('');
+  return `<tr class="trk-times-tr"><td class="cc"></td><td colspan="5"><div class="trk-times">${rows}<div class="trk-times-row"><button class="sbtn" onclick="trkTimeAdd('${it.id}')">${t('logTimeAdd')}</button>${foot}</div></div></td></tr>`;
+}
+function trkLogRefreshTotals(){
+  const items=S.trkLog[trkDate]||[];
+  const byId=new Map(items.map(i=>[i.id,i]));
+  const f=m=>fmtHM(m);
+  document.querySelectorAll('#trk-view-log [data-ttl]').forEach(el=>{
+    const p=el.dataset.ttl.split(':'),k=p[0];let m=0,zero=false;
+    if(k==='i'){const it=byId.get(p[1]);const d=it&&it.times?trkIntMin(it.times[+p[2]]):null;el.textContent=d==null?'':'= '+f(d);return;}
+    if(k==='e'||k==='e0'){m=trkTimesMin(byId.get(p[1]));zero=k==='e0';}
+    else if(k==='g'||k==='g0'||k==='gown0'||k==='gkids0'){
+      const b=trkLogBlocks[+p[1]];if(!b||b.type!=='group'){el.textContent='';return;}
+      const g=trkLogGroupTotals(b);m=k==='gown0'?g.own:k==='gkids0'?g.kids:g.total;zero=k!=='g';
+    }
+    else if(k==='all'){m=items.reduce((a,i)=>a+trkTimesMin(i),0);}
+    el.textContent=(m>0||zero)?f(m):'';
+  });
+  document.querySelectorAll('#trk-view-log [data-clock]').forEach(b=>{
+    const p=b.dataset.clock.split(':');let m=0;
+    if(p[0]==='e')m=trkTimesMin(byId.get(p[1]));
+    else{const blk=trkLogBlocks[+p[1]];if(blk&&blk.type==='group')m=trkLogGroupTotals(blk).total;}
+    b.classList.toggle('has-time',m>0);
+  });
+  const chip=document.getElementById('trk-log-total');
+  if(chip){const m=items.reduce((a,i)=>a+trkTimesMin(i),0);chip.style.display=m>0?'':'none';}
+}
+function trkTimeFind(id){return trkLogItems().find(x=>x.id===id);}
+function trkTimeAdd(id){const it=trkTimeFind(id);if(!it)return;(it.times=it.times||[]).push({from:'',to:''});saveS();trkRenderLog();}
+function trkTimeDel(id,i){const it=trkTimeFind(id);if(!it||!it.times)return;it.times.splice(i,1);saveS();trkRenderLog();}
+function trkTimeSet(id,i,k,v){
+  const it=trkTimeFind(id),x=it&&it.times&&it.times[i];if(!x)return;
+  v=/^\d\d:\d\d$/.test(v)?v:'';if((x[k]||'')===v)return;
+  x[k]=v;saveS();trkLogRefreshTotals(); // no re-render: typing must not be interrupted
+}
+function trkTimeNow(id,i,k){
+  const it=trkTimeFind(id),x=it&&it.times&&it.times[i];if(!x)return;
+  x[k]=attNowHM();saveS();
+  const inp=document.querySelector(`#trk-view-log [data-t="${id}:${i}:${k}"]`);if(inp)inp.value=x[k];
+  trkLogRefreshTotals();
+}
+function trkLogToggleTimes(id){
+  if(trkLogTimesOpen.has(id))trkLogTimesOpen.delete(id);
+  else{trkLogTimesOpen.add(id);const it=trkTimeFind(id);if(it&&!(it.times&&it.times.length)){it.times=[{from:'',to:''}];saveS();}}
+  trkRenderLog();
+}
+function trkLogGroupClock(bi){
+  const b=trkLogBlocks[bi];if(!b||b.type!=='group')return;
+  let h=b.header;
+  if(!h){h={id:uid(),proj:b.proj,akce:b.akce,ref:'',text:'',times:[]};trkLogItems().push(h);}
+  trkLogToggleTimes(h.id);
+}
 function trkLogRowHtml(it,indent){
   const dash='<span style="color:var(--text5)">—</span>';
+  const panel=trkLogTimesOpen.has(it.id)?trkTimesPanelHtml(it,`<span class="attendance-total">${t('logTimeTotal')}: <span data-ttl="e0:${it.id}"></span></span>`):'';
   if(it.id===trkLogEditId){
     return `<tr class="data"><td class="cc"></td>
       <td><select class="inp" id="tle-proj" style="width:100%">${trkLogProjOptions(it.proj)}</select></td>
       <td><select class="inp" id="tle-akce" style="width:100%">${trkLogAkceOptions(it.akce||'')}</select></td>
       <td><input class="inp" id="tle-ref" style="width:100%" value="${escH(it.ref||'')}" onkeydown="if(event.key==='Enter')trkLogSaveEdit('${it.id}')"></td>
-      <td><input class="inp" id="tle-text" style="width:100%" value="${escH(it.text||'')}" onkeydown="if(event.key==='Enter')trkLogSaveEdit('${it.id}')"></td>
-      <td style="white-space:nowrap;text-align:right"><button class="sbtn accent" onclick="trkLogSaveEdit('${it.id}')">${t('save')}</button> <button class="sbtn" onclick="trkLogEditId=null;trkRenderLog()">${t('cancel')}</button></td></tr>`;
+      <td><input class="inp" id="tle-text" list="trk-work-list" autocomplete="off" style="width:100%" value="${escH(it.text||'')}" onkeydown="if(event.key==='Enter')trkLogSaveEdit('${it.id}')"></td>
+      <td style="white-space:nowrap;text-align:right"><button class="sbtn accent" onclick="trkLogSaveEdit('${it.id}')">${t('save')}</button> <button class="sbtn" onclick="trkLogEditId=null;trkRenderLog()">${t('cancel')}</button></td></tr>${panel}`;
   }
   return `<tr class="data"><td class="cc"><input type="checkbox" ${trkLogRowChecks[it.id]?'checked':''} onchange="trkLogRowChecks['${it.id}']=this.checked;trkLogUpdateCopyBar();trkLogSyncAll()"></td>
     <td style="color:var(--text3);font-size:12px;${indent?'padding-left:22px':''}">${it.proj?escH(it.proj):dash}</td>
     <td style="color:var(--text3);font-size:12px">${it.akce?escH(it.akce):dash}</td>
     <td>${it.ref?`<span class="trk-log-ref">${escH(it.ref)}</span>`:dash}</td>
     <td style="word-break:break-word">${escH(it.text||'')}</td>
-    <td style="white-space:nowrap;text-align:right"><button class="sbtn" style="padding:5px 8px" onclick="trkLogEditId='${it.id}';trkRenderLog()">${PENCIL_SVG}</button> <button class="del-btn" onclick="trkLogDelete('${it.id}')">×</button></td></tr>`;
+    <td style="white-space:nowrap;text-align:right"><button class="sbtn trk-clock" data-clock="e:${it.id}" title="${escH(t('logTimeTip'))}" onclick="trkLogToggleTimes('${it.id}')">${CLOCK_SVG}<span data-ttl="e:${it.id}"></span></button> <button class="sbtn" style="padding:5px 8px" onclick="trkLogEditId='${it.id}';trkRenderLog()">${PENCIL_SVG}</button> <button class="del-btn" onclick="trkLogDelete('${it.id}')">×</button></td></tr>${panel}`;
 }
 function trkRenderLog(){
   const ps=document.getElementById('trk-log-proj'),pv=ps.value;
   ps.innerHTML=trkLogProjOptions(pv);
   const as=document.getElementById('trk-log-akce'),av=as.value;
   as.innerHTML=trkLogAkceOptions(av);as.title=t('logAkceTip');
+  trkFillWorkList();
   const items=S.trkLog[trkDate]||[];
   const ids=new Set(items.map(i=>i.id));Object.keys(trkLogRowChecks).forEach(k=>{if(!ids.has(k))delete trkLogRowChecks[k];});
   const list=document.getElementById('trk-log-list');
@@ -1127,12 +1228,12 @@ function trkRenderLog(){
   if(!items.length){
     list.innerHTML=`<div class="empty-state" style="padding:1.5rem">${t('logNone')}</div>`;
   }else{
-    const selectable=items.filter(i=>!(i.akce&&!i.ref&&!i.text));
+    const selectable=items.filter(trkLogSelectable);
     const allChecked=selectable.length>0&&selectable.every(i=>trkLogRowChecks[i.id]);
     const colTh=(key,label)=>`<th><label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" ${trkLogColChecks[key]?'checked':''} onchange="trkLogColChecks.${key}=this.checked;trkLogUpdateCopyBar()"> ${label}</label></th>`;
     let html=`<div class="attr-wrap"><table class="attr-tbl"><thead><tr>
       <th class="cc"><input type="checkbox" ${allChecked?'checked':''} onchange="trkLogToggleAll(this.checked)"></th>
-      ${colTh('projekt',t('colProject'))}${colTh('akce',t('colParent'))}${colTh('ticket',t('colTicket'))}${colTh('popis',t('colDesc'))}<th></th>
+      ${colTh('projekt',t('colProject'))}${colTh('akce',t('colParent'))}${colTh('ticket',t('colTicket'))}${colTh('popis',t('colDesc'))}<th style="text-align:right"><label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" ${trkLogColChecks.cas?'checked':''} onchange="trkLogColChecks.cas=this.checked;trkLogUpdateCopyBar()"> ${t('colTime')}</label></th>
     </tr></thead><tbody>`;
     trkLogBlocks.forEach((b,bi)=>{
       if(b.type==='row'){html+=trkLogRowHtml(b.item,false);return;}
@@ -1140,15 +1241,20 @@ function trkRenderLog(){
       const title=[b.proj,b.akce].filter(Boolean).join(' - ');
       const del=b.header?` <button class="del-btn" onclick="trkLogDelete('${b.header.id}')">×</button>`:'';
       const grpCb=b.items.length?`<input type="checkbox" data-grp="${bi}" title="${escH(t('logSelGroup'))}" ${b.items.every(i=>trkLogRowChecks[i.id])?'checked':''} onchange="trkLogToggleGroup(${bi},this.checked)">`:'';
-      html+=`<tr class="grp"><td class="cc">${grpCb}</td><td colspan="4"><span class="cdot" style="background:${col}"></span><strong>${escH(title)}</strong> <span style="color:var(--text5);font-weight:400">(${b.items.length})</span></td><td style="white-space:nowrap;text-align:right"><button class="sbtn" style="padding:3px 8px;text-transform:none" title="${escH(t('logAddBtn'))}" onclick="trkLogFillGroup(${bi})">＋</button>${del}</td></tr>`;
+      html+=`<tr class="grp"><td class="cc">${grpCb}</td><td colspan="4"><span class="cdot" style="background:${col}"></span><strong>${escH(title)}</strong> <span style="color:var(--text5);font-weight:400">(${b.items.length})</span></td><td style="white-space:nowrap;text-align:right"><button class="sbtn trk-clock" data-clock="g:${bi}" title="${escH(t('logTimeTip'))}" onclick="trkLogGroupClock(${bi})">${CLOCK_SVG}<span data-ttl="g:${bi}"></span></button> <button class="sbtn" style="padding:3px 8px;text-transform:none" title="${escH(t('logAddBtn'))}" onclick="trkLogFillGroup(${bi})">＋</button>${del}</td></tr>`;
+      if(b.header&&trkLogTimesOpen.has(b.header.id)){
+        html+=trkTimesPanelHtml(b.header,`<span class="trk-times-foot">${t('logTimeOwn')}: <b data-ttl="gown0:${bi}"></b> · ${t('logTimeKids')}: <b data-ttl="gkids0:${bi}"></b> · <span class="attendance-total">${t('logTimeTotal')}: <span data-ttl="g0:${bi}"></span></span></span>`);
+      }
       b.items.forEach(it=>{html+=trkLogRowHtml(it,true);});
     });
     html+='</tbody></table></div>';
     list.innerHTML=html;
   }
   document.getElementById('trk-log-copybar').style.display=items.length?'':'none';
+  const chip=document.getElementById('trk-log-total');if(chip)chip.innerHTML=`${t('logDayTotal')}: <span data-ttl="all"></span>`;
   trkLogSyncAll();
   trkLogUpdateCopyBar();
+  trkLogRefreshTotals();
 }
 function trkLogFillGroup(bi){
   const b=trkLogBlocks[bi];if(!b||b.type!=='group')return;
@@ -1156,9 +1262,9 @@ function trkLogFillGroup(bi){
   const as=document.getElementById('trk-log-akce');as.innerHTML=trkLogAkceOptions(b.akce);as.value=b.akce;
   document.getElementById('trk-log-ref').focus();
 }
-function trkLogToggleAll(ch){(S.trkLog[trkDate]||[]).forEach(i=>{if(!(i.akce&&!i.ref&&!i.text))trkLogRowChecks[i.id]=ch;});trkRenderLog();}
+function trkLogToggleAll(ch){(S.trkLog[trkDate]||[]).forEach(i=>{if(trkLogSelectable(i))trkLogRowChecks[i.id]=ch;});trkRenderLog();}
 function trkLogSyncAll(){
-  const items=(S.trkLog[trkDate]||[]).filter(i=>!(i.akce&&!i.ref&&!i.text));
+  const items=(S.trkLog[trkDate]||[]).filter(trkLogSelectable);
   const cb=document.querySelector('#trk-log-list thead input[type=checkbox]');
   if(cb){const n=items.filter(i=>trkLogRowChecks[i.id]).length;cb.checked=items.length>0&&n===items.length;cb.indeterminate=n>0&&n<items.length;}
   document.querySelectorAll('#trk-log-list input[data-grp]').forEach(g=>{
@@ -1174,7 +1280,7 @@ function trkLogToggleGroup(bi,ch){
 }
 function trkLogUpdateCopyBar(){
   const items=S.trkLog[trkDate]||[],sel=items.filter(i=>trkLogRowChecks[i.id]);
-  const names={projekt:t('colProject'),akce:t('colParent'),ticket:t('colTicket'),popis:t('colDesc')};
+  const names={projekt:t('colProject'),akce:t('colParent'),ticket:t('colTicket'),popis:t('colDesc'),cas:t('colTime')};
   const cols=Object.entries(trkLogColChecks).filter(([,v])=>v).map(([k])=>names[k]);
   const parts=[];if(sel.length)parts.push(`${sel.length} ${t('logCountTxt').toLowerCase()}`);if(cols.length)parts.push((currentLang==='en'?'columns: ':'sloupce: ')+cols.join(', '));
   document.getElementById('trk-log-count').textContent=parts.length?parts.join(' · '):t('checkRowsOrCols');
@@ -1212,22 +1318,25 @@ function trkLogCopy(){
   const items=S.trkLog[trkDate]||[];
   const order=['projekt','akce','ticket','popis'];
   const cols=order.filter(k=>trkLogColChecks[k]);
+  const withTime=!!trkLogColChecks.cas;
   const sel=items.filter(i=>trkLogRowChecks[i.id]);
+  const tm=m=>(withTime&&m>0)?fmtHM(m):'';
   const lines=[];
   if(!cols.length){
     // no column chosen: "project - parent task" header, below it "ticket - description" lines; entries without parent as "project - ticket - description".
-    // With rows selected only those rows (and the headers of their parent tasks) are copied.
+    // With rows selected only those rows (and the headers of their parent tasks) are copied. "Time" appends the recorded time to each line.
     const pick=sel.length?new Set(sel.map(i=>i.id)):null;
     trkLogGroups(items).forEach(b=>{
-      if(b.type==='row'){if(pick&&!pick.has(b.item.id))return;const l=[b.item.proj,b.item.ref,b.item.text].filter(Boolean).join(' - ');if(l)lines.push(l);return;}
+      if(b.type==='row'){if(pick&&!pick.has(b.item.id))return;const l=[b.item.proj,b.item.ref,b.item.text,tm(trkTimesMin(b.item))].filter(Boolean).join(' - ');if(l)lines.push(l);return;}
       const kids=pick?b.items.filter(i=>pick.has(i.id)):b.items;
       if(pick&&!kids.length)return;
-      lines.push([b.proj,b.akce].filter(Boolean).join(' - '));
-      kids.forEach(it=>{const l=[it.ref,it.text].filter(Boolean).join(' - ');if(l)lines.push(l);});
+      const own=b.header?trkTimesMin(b.header):0;
+      lines.push([b.proj,b.akce,tm(own+kids.reduce((a,i)=>a+trkTimesMin(i),0))].filter(Boolean).join(' - '));
+      kids.forEach(it=>{const l=[it.ref,it.text,tm(trkTimesMin(it))].filter(Boolean).join(' - ');if(l)lines.push(l);});
     });
   }else{
-    const rows=(sel.length?sel:items.filter(i=>!(i.akce&&!i.ref&&!i.text)));
-    rows.forEach(it=>{const p=[];if(cols.includes('projekt'))p.push(it.proj);if(cols.includes('akce'))p.push(it.akce);if(cols.includes('ticket'))p.push(it.ref);if(cols.includes('popis'))p.push(it.text);const l=p.filter(Boolean).join(' - ');if(l)lines.push(l);});
+    const rows=(sel.length?sel:items.filter(trkLogSelectable));
+    rows.forEach(it=>{const p=[];if(cols.includes('projekt'))p.push(it.proj);if(cols.includes('akce'))p.push(it.akce);if(cols.includes('ticket'))p.push(it.ref);if(cols.includes('popis'))p.push(it.text);p.push(tm(trkTimesMin(it)));const l=p.filter(Boolean).join(' - ');if(l)lines.push(l);});
   }
   if(!lines.length)return;
   copyText(lines.join('\n'),'trk-log-copy-btn');
@@ -1236,7 +1345,10 @@ function trkLogProjOptions(sel){
   return `<option value="">${t('noProject')}</option>`+S.projDefs.map(p=>`<option value="${escH(p.name)}"${p.name===sel?' selected':''}>${escH(p.name)}</option>`).join('');
 }
 function trkLogDelete(id){
+  const it=trkLogItems().find(x=>x.id===id);
+  if(it&&trkTimesMin(it)>0&&!confirm(t('logTimeDelConfirm')))return;
   S.trkLog[trkDate]=trkLogItems().filter(x=>x.id!==id);
+  trkLogTimesOpen.delete(id);
   saveS();trkRenderLog();
 }
 function trkRenderAttendance(){
@@ -1516,6 +1628,10 @@ function deleteTodoTab(id){const x=S.todoTabs.find(y=>y.id===id);if(!x||x.locked
 function renderTodoContent(){
   ensureTodoTab();const tab=S.todoTabs.find(x=>x.id===todoActiveTab);if(!tab)return;
   const cont=document.getElementById('todo-content');cont.innerHTML='';
+  const descSec=document.createElement('div');descSec.className='section-card';
+  descSec.innerHTML=`<div class="section-label">${t('todoTabDescTitle')}</div>
+    <textarea class="todo-note-inp todo-tab-desc" id="todo-tab-desc" rows="2" placeholder="${escH(t('todoTabDescPh'))}" oninput="todoTabDescInput(this)" onblur="todoTabDescSave(this.value)">${escH(tab.desc||'')}</textarea>`;
+  cont.appendChild(descSec);todoAutoSize(descSec.querySelector('textarea'));
   const addSec=document.createElement('div');addSec.className='section-card';
   addSec.innerHTML=`<div class="section-label">${t('addTask')}</div>
     <div class="row">
@@ -1585,6 +1701,9 @@ function renderTodoContent(){
     if(pi&&todoDraftLive.proj) pi.value=todoDraftLive.proj;
   } else if(dti){ dti.value=todayStr(); }
 }
+let todoTabDescT=null;
+function todoTabDescInput(ta){todoAutoSize(ta);clearTimeout(todoTabDescT);const id=todoActiveTab,v=ta.value;todoTabDescT=setTimeout(()=>todoTabDescSave(v,id),500);}
+function todoTabDescSave(val,id){const tab=S.todoTabs.find(x=>x.id===(id||todoActiveTab));if(!tab)return;if((tab.desc||'')===val)return;tab.desc=val;saveS();}
 let todoDraftLive=null;
 function todoDraftSave(){
   const di=document.getElementById('todo-desc-inp'),dti=document.getElementById('todo-date-inp'),pi=document.getElementById('todo-proj-inp');
@@ -2050,8 +2169,12 @@ function dmImportJSON(event,tabId){
 
 
 /* SETTINGS */
-function openSettings(){spAttRender();spRenderAkce();spRenderProj();renderAboutSection();document.getElementById('settings-ov').classList.add('open');}
+function openSettings(){spAttRender();spRenderAkce();spRenderWork();spRenderProj();renderAboutSection();document.getElementById('settings-ov').classList.add('open');}
 function closeSettings(){document.getElementById('settings-ov').classList.remove('open');}
+function trkFillWorkList(){const dl=document.getElementById('trk-work-list');if(dl)dl.innerHTML=(S.workDefs||[]).filter(Boolean).map(n=>`<option value="${escH(n)}">`).join('');}
+function spRenderWork(){const el=document.getElementById('sp-work-list');if(!el)return;el.innerHTML='';(S.workDefs||[]).forEach((n,i)=>{const r=document.createElement('div');r.className='sp-row';r.innerHTML=`<input class="sp-inp" value="${escH(n)}" oninput="S.workDefs[${i}]=this.value;saveS();trkFillWorkList()"><button class="del-btn" onclick="spDelWork(${i})">×</button>`;el.appendChild(r);});}
+function spAddWork(){const inp=document.getElementById('sp-work-inp');const v=inp.value.trim();if(!v)return;if(!S.workDefs)S.workDefs=[];S.workDefs.push(v);inp.value='';saveS();spRenderWork();trkFillWorkList();}
+function spDelWork(i){S.workDefs.splice(i,1);saveS();spRenderWork();trkFillWorkList();}
 function spRenderAkce(){const el=document.getElementById('sp-akce-list');el.innerHTML='';S.akceDefs.forEach((n,i)=>{const r=document.createElement('div');r.className='sp-row';r.innerHTML=`<input class="sp-inp" value="${escH(n)}" oninput="S.akceDefs[${i}]=this.value;saveS();trkFillSelects()"><button class="del-btn" onclick="spDelAkce(${i})">×</button>`;el.appendChild(r);});}
 function spAddAkce(){const inp=document.getElementById('sp-akce-inp');const v=inp.value.trim();if(!v)return;S.akceDefs.push(v);inp.value='';saveS();spRenderAkce();trkFillSelects();}
 function spDelAkce(i){S.akceDefs.splice(i,1);saveS();spRenderAkce();trkFillSelects();}
@@ -2075,7 +2198,7 @@ function spSetColor(i,c){S.projDefs[i].color=c;saveS();spRenderProj();}
 
 /* EXPORT / IMPORT */
 function exportData(){const blob=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='pracovni_nastroje_'+todayStr()+'.json';document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);}
-function importData(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=ev=>{try{const d=JSON.parse(ev.target.result);if(d.akceDefs&&d.projDefs&&d.days){S=d;S.calEvents=S.calEvents||[];S.calNotes=S.calNotes||{};S.calPresets=S.calPresets||[];S.attendance=S.attendance||{};S.trkLog=S.trkLog||{};S.attCfg=attCfgNormalize(S.attCfg);S.calDayType=S.calDayType||{};migrateTrkLog();saveS();trkRenderDay();renderTodoTabs();renderNotesTabs();renderGridTabs();closeSettings();alert(t('importOk'));}else alert(t('importBadFormat'));}catch{alert(t('importError'));}};r.readAsText(f);e.target.value='';}
+function importData(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=ev=>{try{const d=JSON.parse(ev.target.result);if(d.akceDefs&&d.projDefs&&d.days){S=d;S.calEvents=S.calEvents||[];S.calNotes=S.calNotes||{};S.calPresets=S.calPresets||[];S.attendance=S.attendance||{};S.trkLog=S.trkLog||{};S.workDefs=S.workDefs||[t('workRetest'),t('workBug')];S.attCfg=attCfgNormalize(S.attCfg);S.calDayType=S.calDayType||{};migrateTrkLog();saveS();trkRenderDay();renderTodoTabs();renderNotesTabs();renderGridTabs();closeSettings();alert(t('importOk'));}else alert(t('importBadFormat'));}catch{alert(t('importError'));}};r.readAsText(f);e.target.value='';}
 
 /* THEME */
 function toggleTheme(){
