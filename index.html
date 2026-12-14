@@ -113,6 +113,8 @@ select.inp option{background:var(--bg2);color:var(--text);}
 .trk-times-tr>td{background:var(--bg3);border-bottom:1px solid var(--border);}
 .trk-times{display:flex;flex-direction:column;gap:6px;padding:8px 0 8px 22px;}
 .trk-times-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.trk-sums{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px;}
+.trk-sums-title{font-size:11px;color:var(--text4);text-transform:uppercase;letter-spacing:.05em;}
 .trk-times-foot{font-size:12px;color:var(--text3);}
 .trk-times-dur{font-family:'Cascadia Code','Consolas',monospace;font-size:12px;color:var(--text2);min-width:56px;}
 .trk-log-ref{font-family:'Cascadia Code','Consolas',monospace;font-size:12px;font-weight:700;color:var(--accent);white-space:nowrap;}
@@ -400,9 +402,9 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--accent);cursor:po
         </div>
       </div>
       <div id="trk-log-list" style="display:flex;flex-direction:column;gap:6px;margin-bottom:1rem;"></div>
+      <div class="trk-sums" id="trk-log-sums" style="display:none"></div>
       <div class="copy-bar" id="trk-log-copybar" style="display:none">
         <span class="copy-bar-info" id="trk-log-count"></span>
-        <span class="attendance-total" id="trk-log-total" style="display:none"></span>
         <button class="sbtn" id="trk-log-copy-btn" onclick="trkLogCopy()"></button>
       </div>
     </div>
@@ -633,7 +635,7 @@ const I18N = {
     start: '▶ Start', stop: '⏸ Stop',
     checkIn: 'Příchod', checkOut: 'Odchod', attendanceLine: 'Docházka',
     attSettings: 'Docházka (píchačka)', attPresetOut: 'Předdefinovaný čas odchodu', attPresetHint: 'Po zaznamenání Příchodu se předvyplní do Odchodu. Ručně zadaný čas se nepřepisuje.', attAutoPunch: 'Automaticky zapsat příchod (spuštění aplikace) a odchod (zavření aplikace)', attAutoPunchHint: 'Příchod se zapíše při prvním spuštění aplikace v daný den, odchod při zavření. Ručně zadané časy se nepřepisují. O víkendech a ve dnech označených jako dovolená / nemoc / svátek se nezapisuje. Při násilném ukončení (vypnutí počítače, pád) se odchod nezapíše.', attHours: 'Pracovní doba (hodin za den)', attHoursHint: 'Čas nad touto dobou se v Kalendáři počítá jako přesčas. Práce o víkendu a ve dnech volna je celá přesčas.', calDayType: 'Typ dne', dayNone: '— běžný den —', dayVacation: 'Dovolená', daySick: 'Nemoc', dayHoliday: 'Státní svátek', calFillHolidays: 'Státní svátky ČR', sumWorked: 'Odpracováno', sumOvertime: 'Přesčas', sumDays: 'Odpracované dny', sumVacation: 'Dovolená (dny)', sumSick: 'Nemoc (dny)', sumHolidays: 'Státní svátky (dny)', calDayWorked: 'Odpracováno', calDayOver: 'přesčas', attAutoTip: 'Doplněno automaticky – přepíšete ručním zadáním',
-    trkViewTime: 'Čas', trkViewLog: 'Záznamy dne', logAdd: 'Přidat záznam (nadúkol → ticket a vykonaná práce)', logRefPh: 'Ticket / č. úkolu…', logTextPh: 'Vykonaná práce – vyberte nebo napište…', logAddBtn: '＋ Přidat', logNone: 'Pro tento den zatím nejsou žádné záznamy.', logCountTxt: 'Záznamů', colTicket: 'Ticket', colDesc: 'Práce', colParent: 'Nadúkol', logSelGroup: 'Označit všechny záznamy v nadúkolu', logTimeStart: 'Začátek', logTimeEnd: 'Konec', logTimeAdd: '＋ Přidat čas', logTimeTip: 'Zaznamenat čas (začátek / konec)', logTimeOwn: 'Nadúkol', logTimeKids: 'Tickety', logTimeTotal: 'Celkem', logDayTotal: 'Celkem za den', logTimeDelConfirm: 'Záznam má zapsaný čas. Opravdu ho smazat?', logAkceNone: '— nadúkol —', logAkceTip: 'Nadúkol = akce z Trackeru. Samotný nadúkol (bez ticketu a popisu) vytvoří hlavičku skupiny.',
+    trkViewTime: 'Čas', trkViewLog: 'Záznamy dne', logAdd: 'Přidat záznam (nadúkol → ticket a vykonaná práce)', logRefPh: 'Ticket / č. úkolu…', logTextPh: 'Vykonaná práce – vyberte nebo napište…', logAddBtn: '＋ Přidat', logNone: 'Pro tento den zatím nejsou žádné záznamy.', logCountTxt: 'Záznamů', colTicket: 'Ticket', colDesc: 'Práce', colParent: 'Nadúkol', logSelGroup: 'Označit všechny záznamy v nadúkolu', logTimeStart: 'Začátek', logTimeEnd: 'Konec', logTimeAdd: '＋ Přidat čas', logTimeTip: 'Zaznamenat čas (začátek / konec)', logTimeOwn: 'Nadúkol', logTimeKids: 'Tickety', logTimeTotal: 'Celkem', logSumsTitle: 'Součty podle nadúkolů', logNoParent: 'Bez nadúkolu', logTimeDelConfirm: 'Záznam má zapsaný čas. Opravdu ho smazat?', logAkceNone: '— nadúkol —', logAkceTip: 'Nadúkol = akce z Trackeru. Samotný nadúkol (bez ticketu a popisu) vytvoří hlavičku skupiny.',
     overviewByProject: 'Přehled projektů za den', copy: '⧉ Kopírovat', copied: '✓ Zkopírováno',
     checkRowsOrCols: 'Zaškrtněte řádky nebo sloupce pro kopírování',
     colProject: 'Projekt', colAction: 'Akce', colTime: 'Čas',
@@ -685,7 +687,7 @@ const I18N = {
     start: '▶ Start', stop: '⏸ Stop',
     checkIn: 'Check-in', checkOut: 'Check-out', attendanceLine: 'Attendance',
     attSettings: 'Attendance (punch clock)', attPresetOut: 'Predefined check-out time', attPresetHint: 'Pre-filled into Check-out once Check-in is recorded. A manually entered time is never overwritten.', attAutoPunch: 'Automatically record check-in (app start) and check-out (app close)', attAutoPunchHint: 'Check-in is recorded on the first app start of the day, check-out on close. Manually entered times are never overwritten. Nothing is recorded on weekends or on days marked as vacation / sick / holiday. A forced shutdown (power off, crash) records no check-out.', attHours: 'Working hours (per day)', attHoursHint: 'Time above this is counted as overtime in the Calendar. Work on weekends and days off counts as overtime in full.', calDayType: 'Day type', dayNone: '— regular day —', dayVacation: 'Vacation', daySick: 'Sick leave', dayHoliday: 'Public holiday', calFillHolidays: 'Czech public holidays', sumWorked: 'Time worked', sumOvertime: 'Overtime', sumDays: 'Days worked', sumVacation: 'Vacation (days)', sumSick: 'Sick (days)', sumHolidays: 'Public holidays (days)', calDayWorked: 'Worked', calDayOver: 'overtime', attAutoTip: 'Filled in automatically – enter a time manually to override',
-    trkViewTime: 'Time', trkViewLog: 'Daily log', logAdd: 'Add entry (parent task → ticket and work done)', logRefPh: 'Ticket / task no…', logTextPh: 'Work done – pick or type…', logAddBtn: '＋ Add', logNone: 'No entries for this day yet.', logCountTxt: 'Entries', colTicket: 'Ticket', colDesc: 'Work done', colParent: 'Parent task', logSelGroup: 'Select all entries in this parent task', logTimeStart: 'Start', logTimeEnd: 'End', logTimeAdd: '＋ Add time', logTimeTip: 'Track time (start / end)', logTimeOwn: 'Parent task', logTimeKids: 'Tickets', logTimeTotal: 'Total', logDayTotal: 'Day total', logTimeDelConfirm: 'This entry has recorded time. Delete it anyway?', logAkceNone: '— parent task —', logAkceTip: 'Parent task = a Tracker action. A parent task alone (no ticket or description) creates a group header.',
+    trkViewTime: 'Time', trkViewLog: 'Daily log', logAdd: 'Add entry (parent task → ticket and work done)', logRefPh: 'Ticket / task no…', logTextPh: 'Work done – pick or type…', logAddBtn: '＋ Add', logNone: 'No entries for this day yet.', logCountTxt: 'Entries', colTicket: 'Ticket', colDesc: 'Work done', colParent: 'Parent task', logSelGroup: 'Select all entries in this parent task', logTimeStart: 'Start', logTimeEnd: 'End', logTimeAdd: '＋ Add time', logTimeTip: 'Track time (start / end)', logTimeOwn: 'Parent task', logTimeKids: 'Tickets', logTimeTotal: 'Total', logSumsTitle: 'Totals by parent task', logNoParent: 'No parent task', logTimeDelConfirm: 'This entry has recorded time. Delete it anyway?', logAkceNone: '— parent task —', logAkceTip: 'Parent task = a Tracker action. A parent task alone (no ticket or description) creates a group header.',
     overviewByProject: 'Project overview for the day', copy: '⧉ Copy', copied: '✓ Copied',
     checkRowsOrCols: 'Check rows or columns to copy',
     colProject: 'Project', colAction: 'Action', colTime: 'Time',
@@ -829,10 +831,11 @@ function renderStaticLabels(){
   renderAboutSection();
 }
 
-const APP_VERSION = '1.20.0';
+const APP_VERSION = '1.20.1';
 const APP_BUILD_DATE = '2026-10-27';
 const AI_MODEL_INFO = 'Claude (Anthropic)';
 const CHANGELOG = [
+  { version: '1.20.1', notes: { cs: 'Záznamy dne: místo celkového součtu za den se pod tabulkou zobrazují součty podle nadúkolů (vlastní čas nadúkolu + časy jeho ticketů). Záznamy bez nadúkolu mají vlastní součet „Bez nadúkolu“.', en: 'Daily log: instead of a total for the whole day, totals by parent task are shown below the table (the parent task\'s own time + the times of its tickets). Entries without a parent task have their own "No parent task" total.' } },
   { version: '1.20.0', notes: { cs: 'Záznamy dne: čas u nadúkolů a ticketů. U hlavičky nadúkolu i u každého záznamu je ikona hodin, která rozbalí panel stejný jako píchačka: tlačítka Začátek a Konec (zapíšou aktuální čas, časy lze psát i upravit) s výpočtem trvání. Lze přidat více intervalů, čas se sčítá u záznamu, u nadúkolu (vlastní + tickety) i za celý den. Sloupec Čas v hlavičce tabulky přidá čas do kopírování.', en: 'Daily log: time on parent tasks and tickets. The parent-task header and every entry have a clock icon that opens a panel like the punch clock: Start and End buttons (record the current time, times can also be typed and edited) with a duration calculation. Multiple intervals can be added and the time is summed per entry, per parent task (own + tickets) and for the whole day. The Time column checkbox in the table header adds the time to copying.' } },
   { version: '1.19.0', notes: { cs: 'Záznamy dne: odstraněno měření času u záznamů (čas zahájení, trvání, tlačítko Pokračovat, Pauza, souhrn času i sloupec Čas). Záznamy fungují jako ve verzi 1.16 včetně předdefinované práce. Řádky „Pauza“ z odstraněné funkce se při načtení smažou. Píchačka Příchod/Odchod a kalendář zůstávají beze změny.', en: 'Daily log: removed the time measurement of entries (start time, duration, Resume button, Break, time summary and the Time column). Entries work as in version 1.16, including predefined work. "Break" rows from the removed feature are deleted on load. The Check-in/Check-out punch clock and the calendar are unchanged.' } },
   { version: '1.18.0', notes: { cs: 'Záznamy dne: do pole Vykonaná práce lze vybírat z předdefinované (opakující se) práce, např. Re-testy nebo Bug report, nebo psát ručně. Seznam se spravuje v Nastavení. Úkolovník: nad úkoly je textové pole s popisem záložky (např. sprintu), platí pro všechny úkoly v záložce a ukládá se samo.', en: 'Daily log: the Work done field offers predefined (recurring) work such as Re-tests or Bug report, or you can type your own. The list is managed in Settings. To-Do: above the tasks there is a text field with a tab description (e.g. the sprint) that applies to all tasks in the tab and saves automatically.' } },
@@ -1160,7 +1163,6 @@ function trkLogRefreshTotals(){
       const b=trkLogBlocks[+p[1]];if(!b||b.type!=='group'){el.textContent='';return;}
       const g=trkLogGroupTotals(b);m=k==='gown0'?g.own:k==='gkids0'?g.kids:g.total;zero=k!=='g';
     }
-    else if(k==='all'){m=items.reduce((a,i)=>a+trkTimesMin(i),0);}
     el.textContent=(m>0||zero)?f(m):'';
   });
   document.querySelectorAll('#trk-view-log [data-clock]').forEach(b=>{
@@ -1169,8 +1171,16 @@ function trkLogRefreshTotals(){
     else{const blk=trkLogBlocks[+p[1]];if(blk&&blk.type==='group')m=trkLogGroupTotals(blk).total;}
     b.classList.toggle('has-time',m>0);
   });
-  const chip=document.getElementById('trk-log-total');
-  if(chip){const m=items.reduce((a,i)=>a+trkTimesMin(i),0);chip.style.display=m>0?'':'none';}
+  // totals by parent task (own time + its tickets); entries without a parent task are listed together
+  const box=document.getElementById('trk-log-sums');
+  if(box){
+    const chips=[];
+    trkLogBlocks.forEach(b=>{if(b.type==='group'){const g=trkLogGroupTotals(b);if(g.total>0)chips.push([[b.proj,b.akce].filter(Boolean).join(' - '),g.total]);}});
+    const plain=trkLogBlocks.filter(b=>b.type==='row').reduce((a,b)=>a+trkTimesMin(b.item),0);
+    if(plain>0)chips.push([t('logNoParent'),plain]);
+    box.style.display=chips.length?'':'none';
+    box.innerHTML=chips.length?`<span class="trk-sums-title">${t('logSumsTitle')}</span>`+chips.map(([n,m])=>`<span class="attendance-total">${escH(n)}: ${fmtHM(m)}</span>`).join(''):'';
+  }
 }
 function trkTimeFind(id){return trkLogItems().find(x=>x.id===id);}
 function trkTimeAdd(id){const it=trkTimeFind(id);if(!it)return;(it.times=it.times||[]).push({from:'',to:''});saveS();trkRenderLog();}
@@ -1251,7 +1261,6 @@ function trkRenderLog(){
     list.innerHTML=html;
   }
   document.getElementById('trk-log-copybar').style.display=items.length?'':'none';
-  const chip=document.getElementById('trk-log-total');if(chip)chip.innerHTML=`${t('logDayTotal')}: <span data-ttl="all"></span>`;
   trkLogSyncAll();
   trkLogUpdateCopyBar();
   trkLogRefreshTotals();
